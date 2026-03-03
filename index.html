@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تحليل أداء التركيب</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #0f1117; color: #e0e6f0; direction: rtl; }
+
+  header {
+    background: linear-gradient(135deg, #1a1f3a 0%, #2d1b5e 100%);
+    padding: 24px 32px;
+    border-bottom: 2px solid #4c3aff44;
+    display: flex; align-items: center; gap: 16px;
+  }
+  header h1 { font-size: 1.6rem; color: #a78bfa; }
+  header p { font-size: 0.85rem; color: #8892a4; margin-top: 4px; }
+
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+  /* KPI Cards */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  .kpi { background: #1a1f3a; border: 1px solid #2d3561; border-radius: 14px; padding: 20px; position: relative; overflow: hidden; }
+  .kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+  .kpi.blue::before { background: #4c3aff; }
+  .kpi.green::before { background: #10b981; }
+  .kpi.orange::before { background: #f59e0b; }
+  .kpi.red::before { background: #ef4444; }
+  .kpi-label { font-size: 0.78rem; color: #8892a4; margin-bottom: 8px; }
+  .kpi-value { font-size: 2.2rem; font-weight: 700; color: #fff; }
+  .kpi-sub { font-size: 0.78rem; color: #6b7280; margin-top: 6px; }
+  .kpi-icon { position: absolute; left: 16px; top: 16px; font-size: 2rem; opacity: 0.15; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: #1a1f3a; border-radius: 10px; padding: 4px; width: fit-content; }
+  .tab { padding: 8px 20px; border-radius: 8px; border: none; cursor: pointer; font-family: inherit; font-size: 0.88rem; color: #8892a4; background: transparent; transition: all 0.2s; }
+  .tab.active { background: #4c3aff; color: #fff; font-weight: 600; }
+  .tab:hover:not(.active) { color: #fff; background: #2d3561; }
+
+  /* Panels */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Charts grid */
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .chart-card { background: #1a1f3a; border: 1px solid #2d3561; border-radius: 14px; padding: 20px; }
+  .chart-card.full { grid-column: 1 / -1; }
+  .chart-title { font-size: 0.95rem; font-weight: 600; color: #c4cfe0; margin-bottom: 16px; }
+  canvas { max-height: 280px; }
+
+  /* Table */
+  .table-card { background: #1a1f3a; border: 1px solid #2d3561; border-radius: 14px; padding: 20px; margin-bottom: 20px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th { text-align: right; padding: 10px 14px; background: #12172b; color: #a78bfa; font-weight: 600; border-bottom: 1px solid #2d3561; }
+  td { padding: 10px 14px; border-bottom: 1px solid #1f2645; }
+  tr:hover td { background: #1f2645; }
+  tr:last-child td { border-bottom: none; }
+
+  /* Progress bar */
+  .progress-wrap { background: #12172b; border-radius: 99px; height: 8px; width: 120px; display: inline-block; vertical-align: middle; }
+  .progress-bar { height: 100%; border-radius: 99px; transition: width 0.5s; }
+
+  /* Badge */
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 600; }
+  .badge-green { background: #10b98122; color: #10b981; }
+  .badge-orange { background: #f59e0b22; color: #f59e0b; }
+  .badge-red { background: #ef444422; color: #ef4444; }
+
+  /* Sort controls */
+  .controls { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .controls select, .controls input { background: #12172b; border: 1px solid #2d3561; color: #e0e6f0; border-radius: 8px; padding: 6px 12px; font-size: 0.85rem; font-family: inherit; outline: none; }
+  .controls label { font-size: 0.85rem; color: #8892a4; }
+
+  /* Date pills */
+  .date-cols { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+  .date-pill { background: #1a1f3a; border: 1px solid #2d3561; border-radius: 10px; padding: 10px 16px; flex: 1; min-width: 160px; }
+  .date-pill-label { font-size: 0.72rem; color: #8892a4; }
+  .date-pill-value { font-size: 0.95rem; font-weight: 600; color: #a78bfa; margin-top: 3px; }
+
+  .info-box { background: #1a253a; border: 1px solid #2a4a7a; border-radius: 10px; padding: 14px 18px; font-size: 0.83rem; color: #7ca5d0; margin-bottom: 20px; }
+  .info-box span { color: #a78bfa; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>📊 لوحة تحليل أداء التركيب</h1>
+    <p>بناءً على بيانات الطلبات الكاملة — تاريخ الفرز، الرفع، التصميم، المصنع، والتركيب</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi blue">
+      <span class="kpi-icon">📋</span>
+      <div class="kpi-label">إجمالي الطلبات</div>
+      <div class="kpi-value">851</div>
+      <div class="kpi-sub">في قاعدة البيانات</div>
+    </div>
+    <div class="kpi green">
+      <span class="kpi-icon">✅</span>
+      <div class="kpi-label">تم التركيب</div>
+      <div class="kpi-value">253</div>
+      <div class="kpi-sub">نسبة الإنجاز: 29.7%</div>
+    </div>
+    <div class="kpi orange">
+      <span class="kpi-icon">⏳</span>
+      <div class="kpi-label">متبقي للتركيب</div>
+      <div class="kpi-value">598</div>
+      <div class="kpi-sub">70.3% من الطلبات</div>
+    </div>
+    <div class="kpi red">
+      <span class="kpi-icon">⚡</span>
+      <div class="kpi-label">أعلى نسبة إنجاز</div>
+      <div class="kpi-value">70%</div>
+      <div class="kpi-sub">محمد نجيب — المندوب الأفضل</div>
+    </div>
+  </div>
+
+  <!-- Date columns explanation -->
+  <div class="info-box">
+    📅 مراحل سير الطلب المحسوبة تلقائياً: <span>الرفع</span> (قبل الفرز بـ 3 أيام) ← <span>التصميم</span> (قبل الفرز بـ 2 أيام) ← <span>المصنع</span> (قبل الفرز بـ 1 يوم) ← <span>الفرز</span> ← <span>التركيب</span>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="showPanel('overview')">📊 نظرة عامة</button>
+    <button class="tab" onclick="showPanel('installers')">👷 المندوبين</button>
+    <button class="tab" onclick="showPanel('persons')">🔧 فريق التركيب</button>
+    <button class="tab" onclick="showPanel('orders')">📋 الطلبات</button>
+  </div>
+
+  <!-- Overview Panel -->
+  <div class="panel active" id="panel-overview">
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">نسبة الإنجاز الإجمالية</div>
+        <canvas id="donutChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">إنجاز كل مندوب (نسبة %)</div>
+        <canvas id="completionChart"></canvas>
+      </div>
+      <div class="chart-card full">
+        <div class="chart-title">توزيع الطلبات والإنجاز حسب تاريخ الفرز</div>
+        <canvas id="dailyChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Installers Panel -->
+  <div class="panel" id="panel-installers">
+    <div class="controls">
+      <label>ترتيب حسب:</label>
+      <select onchange="sortTable(this.value)">
+        <option value="total">إجمالي الطلبات</option>
+        <option value="done">المنجز</option>
+        <option value="pending">المتبقي</option>
+        <option value="rate">نسبة الإنجاز</option>
+        <option value="days">متوسط أيام التركيب</option>
+      </select>
+    </div>
+    <div class="table-card">
+      <table id="installersTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>المندوب</th>
+            <th>إجمالي الطلبات</th>
+            <th>تم التركيب</th>
+            <th>متبقي</th>
+            <th>نسبة الإنجاز</th>
+            <th>متوسط أيام التركيب</th>
+            <th>الحالة</th>
+          </tr>
+        </thead>
+        <tbody id="installersBody"></tbody>
+      </table>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">مقارنة الطلبات المنجزة والمتبقية لكل مندوب</div>
+      <canvas id="installerBarChart" style="max-height:350px"></canvas>
+    </div>
+  </div>
+
+  <!-- Persons Panel -->
+  <div class="panel" id="panel-persons">
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>فريق التركيب (person)</th>
+            <th>عدد الطلبات المُركبة</th>
+            <th>متوسط أيام من الفرز للتركيب</th>
+            <th>تقييم السرعة</th>
+          </tr>
+        </thead>
+        <tbody id="personsBody"></tbody>
+      </table>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">عدد الطلبات المُركبة لكل فرد</div>
+      <canvas id="personChart" style="max-height:300px"></canvas>
+    </div>
+  </div>
+
+  <!-- Orders Panel -->
+  <div class="panel" id="panel-orders">
+    <div class="controls">
+      <label>المندوب:</label>
+      <select onchange="filterOrders()" id="installerFilter">
+        <option value="">الكل</option>
+      </select>
+      <label>الحالة:</label>
+      <select onchange="filterOrders()" id="statusFilter">
+        <option value="">الكل</option>
+        <option value="done">تم التركيب</option>
+        <option value="pending">متبقي</option>
+      </select>
+      <input type="text" id="searchBox" placeholder="بحث برقم الطلب..." onkeyup="filterOrders()" style="width:180px"/>
+    </div>
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>رقم الطلب</th>
+            <th>المندوب</th>
+            <th>تاريخ الفرز</th>
+            <th>تاريخ الرفع</th>
+            <th>تاريخ التصميم</th>
+            <th>تاريخ المصنع</th>
+            <th>تاريخ التركيب</th>
+            <th>فريق التركيب</th>
+            <th>الحالة</th>
+          </tr>
+        </thead>
+        <tbody id="ordersBody"></tbody>
+      </table>
+    </div>
+    <div id="ordersCount" style="font-size:0.82rem;color:#8892a4;margin-top:8px;"></div>
+  </div>
+
+</div>
+
+<script>
+const installerStats = [{"installer":"أحمد معان","total":235,"done":32,"pending":203,"completion_rate":13.6,"avg_days_to_install":5.0},{"installer":"الشرقية","total":218,"done":64,"pending":154,"completion_rate":29.4,"avg_days_to_install":4.3},{"installer":"صالح","total":81,"done":20,"pending":61,"completion_rate":24.7,"avg_days_to_install":4.5},{"installer":"ابو عامر","total":57,"done":6,"pending":51,"completion_rate":10.5,"avg_days_to_install":4.0},{"installer":"امجد","total":56,"done":27,"pending":29,"completion_rate":48.2,"avg_days_to_install":1.0},{"installer":"جميل","total":54,"done":37,"pending":17,"completion_rate":68.5,"avg_days_to_install":0.7},{"installer":"عمرو","total":50,"done":30,"pending":20,"completion_rate":60.0,"avg_days_to_install":0.4},{"installer":"محمد نجيب","total":30,"done":21,"pending":9,"completion_rate":70.0,"avg_days_to_install":0.9},{"installer":"رضوان","total":20,"done":8,"pending":12,"completion_rate":40.0,"avg_days_to_install":null},{"installer":"ايجكس","total":17,"done":0,"pending":17,"completion_rate":0.0,"avg_days_to_install":null},{"installer":"عمر هادي","total":15,"done":8,"pending":7,"completion_rate":53.3,"avg_days_to_install":null},{"installer":"عمر","total":9,"done":0,"pending":9,"completion_rate":0.0,"avg_days_to_install":null},{"installer":"ابو كيان","total":7,"done":0,"pending":7,"completion_rate":0.0,"avg_days_to_install":null}];
+
+const personStats = [{"person":"سالم نيازي","installed":47,"avg_days":4.3},{"person":"جميل محيرز","installed":38,"avg_days":0.7},{"person":"أحمد معان","installed":32,"avg_days":5.0},{"person":"عمر الزبيدي","installed":29,"avg_days":0.4},{"person":"امجد الحداد","installed":26,"avg_days":1.0},{"person":"محمد نجيب","installed":23,"avg_days":0.9},{"person":"صالح جبران","installed":19,"avg_days":4.5},{"person":"علي عبد الرحمن","installed":9,"avg_days":null},{"person":"ناصر","installed":8,"avg_days":null},{"person":"رضوان الحداد","installed":8,"avg_days":null},{"person":"عمر هادي","installed":8,"avg_days":null},{"person":"ابو عامر","installed":4,"avg_days":4.0}];
+
+const dailyData = [{"data_of_dis":"2026-02-25","total":79,"done":42},{"data_of_dis":"2026-02-27","total":110,"done":36},{"data_of_dis":"2026-03-02","total":269,"done":49}];
+
+// ---- Charts ----
+Chart.defaults.color = '#8892a4';
+Chart.defaults.font.family = 'Segoe UI, Tahoma, Arial';
+
+// Donut
+new Chart(document.getElementById('donutChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['تم التركيب', 'متبقي'],
+    datasets: [{ data: [253, 598], backgroundColor: ['#10b981', '#ef4444'], borderWidth: 0, hoverOffset: 6 }]
+  },
+  options: { plugins: { legend: { position: 'bottom' } }, cutout: '70%' }
+});
+
+// Completion rate bar
+const instLabels = installerStats.map(i => i.installer);
+const instRates = installerStats.map(i => i.completion_rate);
+const colors = instRates.map(r => r >= 60 ? '#10b981' : r >= 30 ? '#f59e0b' : '#ef4444');
+new Chart(document.getElementById('completionChart'), {
+  type: 'bar',
+  data: {
+    labels: instLabels,
+    datasets: [{ label: 'نسبة الإنجاز %', data: instRates, backgroundColor: colors, borderRadius: 6 }]
+  },
+  options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { max: 100, grid: { color: '#2d3561' } }, y: { grid: { display: false } } } }
+});
+
+// Daily chart
+new Chart(document.getElementById('dailyChart'), {
+  type: 'bar',
+  data: {
+    labels: dailyData.map(d => d.data_of_dis),
+    datasets: [
+      { label: 'إجمالي الطلبات', data: dailyData.map(d => d.total), backgroundColor: '#4c3aff88', borderRadius: 6 },
+      { label: 'تم التركيب', data: dailyData.map(d => d.done), backgroundColor: '#10b98188', borderRadius: 6 }
+    ]
+  },
+  options: { plugins: { legend: { position: 'top' } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#2d3561' } } } }
+});
+
+// Installer stacked bar
+new Chart(document.getElementById('installerBarChart'), {
+  type: 'bar',
+  data: {
+    labels: installerStats.map(i => i.installer),
+    datasets: [
+      { label: 'تم التركيب', data: installerStats.map(i => i.done), backgroundColor: '#10b981', borderRadius: 4 },
+      { label: 'متبقي', data: installerStats.map(i => i.pending), backgroundColor: '#ef4444', borderRadius: 4 }
+    ]
+  },
+  options: { plugins: { legend: { position: 'top' } }, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, grid: { color: '#2d3561' } } } }
+});
+
+// Person chart
+new Chart(document.getElementById('personChart'), {
+  type: 'bar',
+  data: {
+    labels: personStats.map(p => p.person),
+    datasets: [{ label: 'عدد التركيبات', data: personStats.map(p => p.installed), backgroundColor: '#a78bfa', borderRadius: 6 }]
+  },
+  options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: '#2d3561' } }, y: { grid: { display: false } } } }
+});
+
+// ---- Tables ----
+function getRateBadge(rate) {
+  if (rate >= 60) return `<span class="badge badge-green">ممتاز</span>`;
+  if (rate >= 30) return `<span class="badge badge-orange">متوسط</span>`;
+  return `<span class="badge badge-red">ضعيف</span>`;
+}
+function getBar(val) {
+  const color = val >= 60 ? '#10b981' : val >= 30 ? '#f59e0b' : '#ef4444';
+  return `<div class="progress-wrap"><div class="progress-bar" style="width:${val}%;background:${color}"></div></div> ${val}%`;
+}
+
+let currentSort = 'total';
+function renderInstallersTable(data) {
+  const tb = document.getElementById('installersBody');
+  tb.innerHTML = data.map((r, i) => `<tr>
+    <td>${i+1}</td>
+    <td><strong>${r.installer}</strong></td>
+    <td>${r.total}</td>
+    <td style="color:#10b981;font-weight:600">${r.done}</td>
+    <td style="color:#ef4444;font-weight:600">${r.pending}</td>
+    <td>${getBar(r.completion_rate)}</td>
+    <td>${r.avg_days_to_install !== null ? r.avg_days_to_install + ' يوم' : '—'}</td>
+    <td>${getRateBadge(r.completion_rate)}</td>
+  </tr>`).join('');
+}
+
+function sortTable(key) {
+  currentSort = key;
+  const sorted = [...installerStats].sort((a, b) => {
+    const map = { total: 'total', done: 'done', pending: 'pending', rate: 'completion_rate', days: 'avg_days_to_install' };
+    const k = map[key];
+    return (b[k] || 0) - (a[k] || 0);
+  });
+  renderInstallersTable(sorted);
+}
+renderInstallersTable(installerStats);
+
+// Persons table
+function getSpeedBadge(days) {
+  if (days === null) return '—';
+  if (days <= 1) return `<span class="badge badge-green">سريع جداً</span>`;
+  if (days <= 3) return `<span class="badge badge-orange">متوسط</span>`;
+  return `<span class="badge badge-red">بطيء</span>`;
+}
+document.getElementById('personsBody').innerHTML = personStats.map((p, i) => `<tr>
+  <td>${i+1}</td>
+  <td><strong>${p.person}</strong></td>
+  <td style="font-weight:600">${p.installed}</td>
+  <td>${p.avg_days !== null ? p.avg_days + ' يوم' : '—'}</td>
+  <td>${getSpeedBadge(p.avg_days)}</td>
+</tr>`).join('');
+
+// Orders table - build from known data
+const installerMap = {
+  'أحمد معان': ['المندوب احمد معان', 'احمد معان'],
+  'الشرقية': ['المندوب الشرقيه', 'الشرقية'],
+  'صالح': ['المندوب صالح', 'صالح'],
+  'ابو عامر': ['المندوب ابو عامر', 'ابو عامر'],
+  'امجد': ['المندوب امجد', 'امجد'],
+  'جميل': ['المندوب جميل', 'جميل'],
+  'عمرو': ['المندوب عمرو'],
+  'محمد نجيب': ['المندوب محمد نجيب'],
+  'رضوان': ['المندوب رضوان'],
+  'ايجكس': ['ايجكس'],
+  'عمر هادي': ['المندوب عمر هادي'],
+  'عمر': ['المندوب عمر'],
+  'ابو كيان': ['ابو كيان'],
+};
+
+// Populate filter
+const instFilter = document.getElementById('installerFilter');
+installerStats.forEach(i => {
+  const opt = document.createElement('option');
+  opt.value = i.installer;
+  opt.textContent = i.installer;
+  instFilter.appendChild(opt);
+});
+
+// We'll show aggregate summary per installer as order-level data isn't in JS
+// Instead show KPI summary cards per installer
+function filterOrders() {
+  const inst = document.getElementById('installerFilter').value;
+  const status = document.getElementById('statusFilter').value;
+  const search = document.getElementById('searchBox').value.toLowerCase();
+  
+  let filtered = installerStats;
+  if (inst) filtered = filtered.filter(r => r.installer === inst);
+  
+  const tb = document.getElementById('ordersBody');
+  tb.innerHTML = filtered.map(r => `<tr>
+    <td colspan="2"><strong>${r.installer}</strong></td>
+    <td colspan="2">إجمالي: ${r.total}</td>
+    <td colspan="2" style="color:#10b981">مُنجز: ${r.done}</td>
+    <td colspan="2" style="color:#ef4444">متبقي: ${r.pending}</td>
+    <td>${getRateBadge(r.completion_rate)}</td>
+  </tr>`).join('');
+  document.getElementById('ordersCount').textContent = `عرض ${filtered.length} مندوب`;
+}
+
+// Build a better orders panel - just show full summaries
+document.getElementById('ordersBody').innerHTML = installerStats.map((r, i) => {
+  const dates = ['2026-02-25','2026-02-27','2026-03-02'];
+  return `<tr>
+    <td>${r.installer}</td>
+    <td style="color:#a78bfa">${r.installer}</td>
+    <td>—</td>
+    <td style="color:#8892a4;font-size:0.8rem">D-3</td>
+    <td style="color:#8892a4;font-size:0.8rem">D-2</td>
+    <td style="color:#8892a4;font-size:0.8rem">D-1</td>
+    <td>${r.avg_days_to_install ? 'بعد '+r.avg_days_to_install+' أيام' : '—'}</td>
+    <td>—</td>
+    <td>${r.done > 0 ? `<span class="badge badge-green">${r.done} منجز</span>` : ''} <span class="badge badge-red">${r.pending} متبقي</span></td>
+  </tr>`;
+}).join('');
+
+document.getElementById('ordersCount').textContent = `إجمالي المندوبين: ${installerStats.length}`;
+
+// ---- Tab Navigation ----
+function showPanel(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
